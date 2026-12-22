@@ -169,7 +169,8 @@ def check_single_base(owner: type, base: type, error: type[Exception]):
 
 	if not is_abstract(owner) and len(owner.__bases__) == 1:
 		parent = owner.__bases__[0]
-		if is_abstract(parent) and parent.__bases__ == (base,):
+		if is_abstract(parent):
+			check_single_base(parent, base, error)
 			return
 
 	if is_abstract(owner):
@@ -204,7 +205,7 @@ def check_reserved_names(
 
 	annotations = get_annotations(owner, format=Format.FORWARDREF)
 	for name in [*annotations, *vars(owner)]:
-		if is_special(name) or name not in reserved:
+		if is_dunder(name) or name not in reserved:
 			continue
 		declared = name in annotations and not is_class_variable(annotations[name])
 		if declared or name not in configuration:
@@ -216,8 +217,12 @@ def is_class_variable(annotation: object) -> bool:
 
 
 def is_abstract(owner: type) -> bool:
+	# Use an attr rather than integrating with the built-in `abc.ABC`.
+	# `isabstract` only considers classes with an unimplemented
+	# `@abstractmethod` abstract, and not every declarative base class will have
+	# a candidate method.
 	return vars(owner).get("_abstract", False) is True
 
 
-def is_special(name: str) -> bool:
+def is_dunder(name: str) -> bool:
 	return name.startswith("__") and name.endswith("__")
