@@ -225,7 +225,7 @@ def test_accepts_a_concrete_class_under_an_abstract_class():
 	check_single_base(Article, Record, ExampleError)
 
 
-def test_rejects_an_abstract_class_under_an_abstract_class():
+def test_accepts_a_concrete_class_under_a_chain_of_abstract_classes():
 	class Record:
 		pass
 
@@ -235,8 +235,27 @@ def test_rejects_an_abstract_class_under_an_abstract_class():
 	class Middle(Content):
 		_abstract = True
 
+	class Article(Middle):
+		pass
+
+	check_single_base(Article, Record, ExampleError)
+
+
+def test_rejects_a_mixin_beside_an_abstract_class():
+	class Record:
+		pass
+
+	class Timestamped:
+		pass
+
+	class Content(Record):
+		_abstract = True
+
+	class Note(Content, Timestamped):
+		pass
+
 	with assert_raises(ExampleError):
-		check_single_base(Middle, Record, ExampleError)
+		check_single_base(Note, Record, ExampleError)
 
 
 def test_rejects_a_concrete_class_under_a_distant_abstract_class():

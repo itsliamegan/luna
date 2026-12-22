@@ -217,13 +217,21 @@ def test_rejects_declarations_on_an_abstract_command():
 		declare()
 
 
-def test_rejects_an_abstract_command_under_an_abstract_command():
+def test_runs_a_command_under_a_chain_of_abstract_commands():
 	class Base(Command, abstract=True):
 		pass
 
-	def declare():
-		class Nested(Base, abstract=True):
-			pass
+	class Middle(Base, abstract=True):
+		pass
 
-	with assert_raises(ValueError):
-		declare()
+	class Status(Middle):
+		name = "status"
+
+		def run(self):
+			return "status"
+
+	class Tool(Program):
+		name = "tool"
+		commands = (Status,)
+
+	assert_eq(Tool.main(["status"]), "status")
