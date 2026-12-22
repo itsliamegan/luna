@@ -156,8 +156,25 @@ def check_init_keywords(
 
 
 def check_single_base(owner: type, base: type, error: type[Exception]):
-	if owner.__bases__ != (base,):
-		raise error(f"{owner.__name__} must inherit only from {base.__name__}")
+	"""Require `owner` to inherit from `base` or an abstract subclass of `base` only."""
+
+	if owner.__bases__ == (base,):
+		return
+	elif len(owner.__bases__) == 1 and is_abstract(owner.__bases__[0]):
+		check_single_base(owner.__bases__[0], base, error)
+	else:
+		raise error(
+			f"{owner.__name__} must inherit only from {base.__name__} "
+			f"or an abstract subclass of {base.__name__}"
+		)
+
+
+def check_no_declarations(owner: type, error: type[Exception]):
+	for declaration in declarations(owner, error):
+		raise error(
+			f"{owner.__name__}.{declaration.name}: "
+			"an abstract class cannot have declarations"
+		)
 
 
 def check_reserved_names(
@@ -175,7 +192,7 @@ def check_reserved_names(
 
 	annotations = get_annotations(owner, format=Format.FORWARDREF)
 	for name in [*annotations, *vars(owner)]:
-		if is_special(name) or name not in reserved:
+		if is_dunder(name) or name not in reserved:
 			continue
 		declared = name in annotations and not is_class_variable(annotations[name])
 		if declared or name not in configuration:
@@ -186,5 +203,13 @@ def is_class_variable(annotation: object) -> bool:
 	return annotation is ClassVar or get_origin(annotation) is ClassVar
 
 
-def is_special(name: str) -> bool:
+def is_abstract(owner: type) -> bool:
+	# Use an attr rather than integrating with the built-in `abc.ABC`.
+	# `isabstract` only considers classes with an unimplemented
+	# `@abstractmethod` abstract, and not every declarative base class will have
+	# a candidate method.
+	return vars(owner).get("_abstract", False) is True
+
+
+def is_dunder(name: str) -> bool:
 	return name.startswith("__") and name.endswith("__")

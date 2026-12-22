@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Any
 
-from luna.cli import Command, argument, option
+from luna.cli import Command, Program, argument, option
 from luna.test.assertion import assert_eq, assert_raises
 
 
@@ -145,7 +145,8 @@ def test_requires_direct_inheritance():
 	for declare in [from_command, with_mixin, mixin_first]:
 		assert_eq(
 			declaration_error(declare),
-			"Extended must inherit only from Command",
+			"Extended must inherit only from Command "
+			"or an abstract subclass of Command",
 		)
 
 
@@ -175,3 +176,62 @@ def test_rejects_forward_references_that_never_resolve():
 		Later(mode="on")
 
 	assert_eq(str(raised.exception), "Later.mode: unresolved annotation: Missing")
+
+
+def test_runs_a_command_under_an_abstract_base():
+	class Application:
+		pass
+
+	class AppCommand(Command, abstract=True):
+		def __init__(self, application: Application, **values: Any):
+			super().__init__(**values)
+			self.application = application
+
+	class Migrate(AppCommand):
+		name = "migrate"
+		dry: bool = option(default=False, short="d")
+
+		def run(self):
+			return (self.application, self.dry)
+
+	class Tool(Program):
+		name = "tool"
+		commands = (Migrate,)
+
+	application = Application()
+
+	assert_eq(Tool.main(["migrate", "-d"], application), (application, True))
+
+
+def test_abstract_command_needs_no_name():
+	class Base(Command, abstract=True):
+		pass
+
+
+def test_rejects_declarations_on_an_abstract_command():
+	def declare():
+		class Base(Command, abstract=True):
+			verbose: bool = option(default=False)
+
+	with assert_raises(ValueError):
+		declare()
+
+
+def test_runs_a_command_under_a_chain_of_abstract_commands():
+	class Base(Command, abstract=True):
+		pass
+
+	class Middle(Base, abstract=True):
+		pass
+
+	class Status(Middle):
+		name = "status"
+
+		def run(self):
+			return "status"
+
+	class Tool(Program):
+		name = "tool"
+		commands = (Status,)
+
+	assert_eq(Tool.main(["status"]), "status")

@@ -489,5 +489,6 @@ def test_requires_direct_inheritance():
 	for declare in [from_program, with_mixin]:
 		assert_eq(
 			declaration_error(declare),
-			"Extended must inherit only from Program",
+			"Extended must inherit only from Program "
+			"or an abstract subclass of Program",
 		)
