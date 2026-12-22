@@ -156,8 +156,37 @@ def check_init_keywords(
 
 
 def check_single_base(owner: type, base: type, error: type[Exception]):
-	if owner.__bases__ != (base,):
+	"""Require `owner` to inherit from `base` and nothing else.
+
+	A class is abstract when its own namespace sets `_abstract` to `True`, so a
+	subclass never inherits the flag. An abstract class must inherit directly
+	from `base`. A concrete class may also inherit from one abstract class that
+	inherits directly from `base`.
+	"""
+
+	if owner.__bases__ == (base,):
+		return
+
+	if not is_abstract(owner) and len(owner.__bases__) == 1:
+		parent = owner.__bases__[0]
+		if is_abstract(parent) and parent.__bases__ == (base,):
+			return
+
+	if is_abstract(owner):
 		raise error(f"{owner.__name__} must inherit only from {base.__name__}")
+	else:
+		raise error(
+			f"{owner.__name__} must inherit only from {base.__name__} "
+			f"or an abstract subclass of {base.__name__}"
+		)
+
+
+def check_no_declarations(owner: type, error: type[Exception]):
+	for declaration in declarations(owner, error):
+		raise error(
+			f"{owner.__name__}.{declaration.name}: "
+			"an abstract class cannot have declarations"
+		)
 
 
 def check_reserved_names(
@@ -184,6 +213,10 @@ def check_reserved_names(
 
 def is_class_variable(annotation: object) -> bool:
 	return annotation is ClassVar or get_origin(annotation) is ClassVar
+
+
+def is_abstract(owner: type) -> bool:
+	return vars(owner).get("_abstract", False) is True
 
 
 def is_special(name: str) -> bool:

@@ -4,6 +4,7 @@ from luna.declarative import (
 	DeclarationError,
 	MISSING,
 	check_init_keywords,
+	check_no_declarations,
 	check_single_base,
 	declarations,
 	split_nullable,
@@ -200,5 +201,76 @@ def test_requires_a_single_base():
 	with assert_raises(ExampleError) as mixin_raised:
 		check_single_base(Note, Record, ExampleError)
 
-	assert_eq(str(subclass_raised.exception), "Article must inherit only from Record")
-	assert_eq(str(mixin_raised.exception), "Note must inherit only from Record")
+	assert_eq(
+		str(subclass_raised.exception),
+		"Article must inherit only from Record or an abstract subclass of Record",
+	)
+	assert_eq(
+		str(mixin_raised.exception),
+		"Note must inherit only from Record or an abstract subclass of Record",
+	)
+
+
+def test_accepts_a_concrete_class_under_an_abstract_class():
+	class Record:
+		pass
+
+	class Content(Record):
+		_abstract = True
+
+	class Article(Content):
+		pass
+
+	check_single_base(Content, Record, ExampleError)
+	check_single_base(Article, Record, ExampleError)
+
+
+def test_rejects_an_abstract_class_under_an_abstract_class():
+	class Record:
+		pass
+
+	class Content(Record):
+		_abstract = True
+
+	class Middle(Content):
+		_abstract = True
+
+	with assert_raises(ExampleError):
+		check_single_base(Middle, Record, ExampleError)
+
+
+def test_rejects_a_concrete_class_under_a_distant_abstract_class():
+	class Record:
+		pass
+
+	class Post(Record):
+		pass
+
+	class Content(Post):
+		_abstract = True
+
+	class Article(Content):
+		pass
+
+	with assert_raises(ExampleError):
+		check_single_base(Article, Record, ExampleError)
+
+
+def test_rejects_declarations_on_an_abstract_class():
+	class Content:
+		_abstract = True
+		title: str
+
+	with assert_raises(ExampleError):
+		check_no_declarations(Content, ExampleError)
+
+
+def test_accepts_class_variables_and_methods_on_an_abstract_class():
+	class Content:
+		_abstract = True
+		kind: ClassVar[str] = "content"
+
+		def render(self):
+			pass
+
+	check_no_declarations(Content, ExampleError)
