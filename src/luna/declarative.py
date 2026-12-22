@@ -156,12 +156,7 @@ def check_init_keywords(
 
 
 def check_single_base(owner: type, base: type, error: type[Exception]):
-	"""Require `owner` to inherit from `base` through abstract classes only.
-
-	A class is abstract when its own namespace sets `_abstract` to `True`, so a
-	subclass never inherits the flag. `owner` must inherit directly from `base`,
-	or from one abstract class that meets the same requirement.
-	"""
+	"""Require `owner` to inherit from `base` or an abstract subclass of `base` only."""
 
 	if owner.__bases__ == (base,):
 		return
